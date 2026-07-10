@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>진짜 vs 가짜? 뉴스 팩트체크 게임</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #10b981;
+            --error: #ef4444;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 게임 컨테이너 */
+        #game-container {
+            width: 100%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 상단 프로그레스 바 */
+        .progress-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.95rem;
+            color: #6b7280;
+        }
+
+        /* 카드 영역 */
+        .card-wrapper {
+            position: relative;
+            height: 480px;
+            width: 100%;
+            perspective: 1000px;
+        }
+
+        .card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.4s ease, background-color 0.4s ease, border 0.4s ease;
+            border: 4px solid transparent;
+            overflow: hidden;
+        }
+
+        /* 이미지 스타일 */
+        .card-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        /* 헤드라인 */
+        .headline {
+            font-size: 1.25rem;
+            font-weight: 800;
+            line-height: 1.5;
+            text-align: center;
+            word-break: keep-all;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 0;
+        }
+
+        /* 피드백 & 판별 이유 */
+        .feedback-area {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: auto;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .feedback-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        .reason {
+            font-size: 0.85rem;
+            line-height: 1.45;
+            color: #4b5563;
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 12px;
+            max-height: 140px;
+            overflow-y: auto;
+            word-break: keep-all;
+        }
+
+        /* 컨트롤 버튼 */
+        .controls {
+            display: flex;
+            gap: 16px;
+            width: 100%;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-true {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .btn-fake {
+            background-color: #f97316;
+            color: white;
+        }
+
+        .btn-next {
+            background-color: var(--primary);
+            color: white;
+            display: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 상태 데코레이션 */
+        .card.correct {
+            border-color: var(--success);
+            background-color: #f0fdf4;
+        }
+
+        .card.wrong {
+            border-color: var(--error);
+            background-color: #fef2f2;
+        }
+
+        /* 결과 화면 */
+        .result-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 20px;
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            animation: scaleUp 0.4s ease;
+        }
+
+        .score-badge {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: 900;
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4);
+        }
+
+        .score-badge span {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.9;
+        }
+
+        /* 애니메이션 효과 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes scaleUp {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="progress-container">
+            <span id="current-index">뉴스 1 / 3</span>
+            <span id="score-display">점수: 0</span>
+        </div>
+
+        <div class="card-wrapper">
+            <div class="card" id="card">
+                <div id="card-content" style="display: flex; flex-direction: column; height: 100%;">
+                    </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-true" id="btn-true" onclick="submitAnswer(false)">진짜 (사실)</button>
+            <button class="btn btn-fake" id="btn-fake" onclick="submitAnswer(true)">가짜 (선동)</button>
+            <button class="btn btn-next" id="btn-next" onclick="nextCard()">다음 뉴스 보기 👉</button>
+        </div>
+    </div>
+
+    <div class="result-screen" id="result-screen">
+        <h2>🎉 팩트체크 테스트 완료!</h2>
+        <p>고생했어! 과연 너의 가짜뉴스 판별 능력은?</p>
+        <div class="score-badge">
+            <span id="score-text">점수</span>
+            <div id="final-score">3 / 3</div>
+        </div>
+        <p id="rank-comment" style="font-weight: bold; color: var(--primary);"></p>
+        <button class="btn btn-true" onclick="resetGame()" style="width: 200px; margin-top: 10px;">다시 도전하기 🔄</button>
+    </div>
+
+    <script>
+        // 제공된 JSON 데이터 바인딩
+        const gameData = [
+            {
+                "headline": "[태양광 발전 패널에 인체에 치명적인 중금속이 가득하다]",
+                "isFake": [true],
+                "reason": "[한국에서 사용되는 태양광 모듈의 구성요소를 보면, 강화유리 비중이 76%로 가장 높다. 독성물질로 분류되는 주석, 납 등 중금속은 대부분 전선, 납땜에 사용되며 4% 정도를 차지한다. 태양광 모듈은 밀폐돼 있어 화학물질 유출 위험은 거의 없다. 폐기 시에는 중금속이 들어간 전선과 일부 부품을 따로 수거해 재활용한다.]",
+                "image": "[태양광 파일.jpg]"
+            },
+            {
+                "headline": "[차은우, 에어컨 함께 쇼핑하러 가고 싶은 남자 2위 달성]",
+                "isFake": [true],
+                "reason": "[텐아시아에서 지난달 29일부터 지난 5일까지 진행한 '에어컨 함께 쇼핑하러 가고 싶은 남자 가수는?'이라는 주제로 투표를 진행한 결과 1위는 차은우, 2위는 가수 배진영이 선정되었다고 한다.]",
+                "image": "[차은우 2위.jpg]"
+            },
+            {
+                "headline": "[탄산음료 섭취 하지말고 차라리 담배를 펴라]",
+                "isFake": [true],
+                "reason": "[담배가 탄산음료보다 건강하다는 것은 거짓정보이다. 왕립의학학회는 영국 성인 4명 가운데 한 명이 비만일 정도로 상황이 심각하다면서, 탄산음료와 패스트푸드 소비를 획기적으로 줄여야 한다고 밝혔다. 그러면서 이런 음식을 먹는 것은 담배를 피우는 것만큼이나 몸에 해롭다고 강조했다. 그러니 탄산 먹지않고 담배 피지 않는 것이 최고다]",
+                "image": "[흡연vs탄산.jpg]"
+            }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let answered = false;
+
+        const cardElement = document.getElementById('card');
+        const cardContent = document.getElementById('card-content');
+        const btnTrue = document.getElementById('btn-true');
+        const btnFake = document.getElementById('btn-fake');
+        const btnNext = document.getElementById('btn-next');
+        const currentIndexText = document.getElementById('current-index');
+        const scoreDisplayText = document.getElementById('score-display');
+        const gameContainer = document.getElementById('game-container');
+        const resultScreen = document.getElementById('result-screen');
+
+        // 첫 게임 초기화 실행
+        initGame();
+
+        function initGame() {
+            currentIndex = 0;
+            score = 0;
+            gameContainer.style.display = 'flex';
+            resultScreen.style.display = 'none';
+            scoreDisplayText.textContent = `점수: ${score}`;
+            loadCard();
+        }
+
+        // 카드 내용 렌더링
+        function loadCard() {
+            answered = false;
+            cardElement.className = 'card'; // 클래스 초기화
+            btnTrue.style.display = 'block';
+            btnFake.style.display = 'block';
+            btnNext.style.display = 'none';
+
+            const currentData = gameData[currentIndex];
+            currentIndexText.textContent = `뉴스 ${currentIndex + 1} / ${gameData.length}`;
+
+            // 이미지 소스 괄호 제거 가공 및 렌더링
+            let imgHTML = '';
+            if (currentData.image && currentData.image !== 'null') {
+                const cleanedImgName = currentData.image.replace(/[\[\]]/g, '');
+                imgHTML = `<img src="${cleanedImgName}" class="card-image" alt="뉴스 이미지" onerror="this.style.display='none'">`;
+            }
+
+            // 기사 헤드라인 괄호 제거
+            const cleanedHeadline = currentData.headline.replace(/[\[\]]/g, '');
+            // 기사 해설 괄호 제거
+            const cleanedReason = currentData.reason.replace(/[\[\]]/g, '');
+
+            cardContent.innerHTML = `
+                ${imgHTML}
+                <div class="headline">${cleanedHeadline}</div>
+                <div class="feedback-area" id="feedback-area">
+                    <div class="feedback-title" id="feedback-title"></div>
+                    <div class="reason">${cleanedReason}</div>
+                </div>
+            `;
+        }
+
+        // 정답 제출 로직
+        function submitAnswer(userChoiceIsFake) {
+            if (answered) return;
+            answered = true;
+
+            const currentData = gameData[currentIndex];
+            const systemIsFake = currentData.isFake[0]; // 데이터 안의 배열에서 값 추출
+
+            // 정답 여부 체크 (버튼 매핑: '진짜'는 isFake=false일 때 정답, '가짜'는 isFake=true일 때 정답)
+            const isCorrect = (userChoiceIsFake === systemIsFake);
+
+            const feedbackArea = document.getElementById('feedback-area');
+            const feedbackTitle = document.getElementById('feedback-title');
+
+            if (isCorrect) {
+                score++;
+                scoreDisplayText.textContent = `점수: ${score}`;
+                cardElement.classList.add('correct');
+                feedbackTitle.textContent = "🟢 정답입니다!";
+                feedbackTitle.style.color = "var(--success)";
+            } else {
+                cardElement.classList.add('wrong');
+                feedbackTitle.textContent = "❌ 오답입니다!";
+                feedbackTitle.style.color = "var(--error)";
+            }
+
+            // 피드백 영역 노출 및 버튼 전환
+            feedbackArea.style.display = 'flex';
+            btnTrue.style.display = 'none';
+            btnFake.style.display = 'none';
+            btnNext.style.display = 'block';
+        }
+
+        // 다음 카드로 이동
+        function nextCard() {
+            currentIndex++;
+            if (currentIndex < gameData.length) {
+                loadCard();
+            } else {
+                showResults();
+            }
+        }
+
+        // 결과 화면 보기
+        function showResults() {
+            gameContainer.style.display = 'none';
+            resultScreen.style.display = 'flex';
+            
+            document.getElementById('final-score').textContent = `${score} / ${gameData.length}`;
+            
+            const rankComment = document.getElementById('rank-comment');
+            if (score === gameData.length) {
+                rankComment.textContent = "🏅 대단해요! 가짜뉴스 감별 마스터이시군요!";
+            } else if (score >= 1) {
+                rankComment.textContent = "👍 조금만 더 비판적으로 뉴스 소스를 살펴보는 연습을 해봐요!";
+            } else {
+                rankComment.textContent = "⚠️ 혹시 뉴스를 있는 그대로 믿고 계시진 않나요? 팩트체크 훈련이 필요해요!";
+            }
+        }
+
+        // 재시작
+        function resetGame() {
+            initGame();
+        }
+    </script>
+</body>
+</html>
